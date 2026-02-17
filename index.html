@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <title>FluxOS v6.0</title>
+    
+    <style>
+        /* ========================================
+        1. RESET & VARIABEL GLOBAL
+        ========================================
+        */
+        :root {
+            --bg-gradient: linear-gradient(180deg, #A7C7E7 0%, #C1E1FF 30%, #E6E6FA 60%, #8A2BE2 100%);
+            --glass-material: rgba(255, 255, 255, 0.45);
+            --glass-border: rgba(255, 255, 255, 0.2);
+            --text-color: #000000;
+            --app-radius: 16px;
+        }
+
+        * {
+            margin: 0; padding: 0; box-sizing: border-box;
+            -webkit-tap-highlight-color: transparent;
+            user-select: none; -webkit-user-select: none; outline: none;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #000; color: #fff;
+            height: 100vh; width: 100vw; overflow: hidden; position: relative;
+        }
+
+        /* ========================================
+        2. SETUP SCREEN (AKAN MUNCUL LAGI DI VERSI INI)
+        ========================================
+        */
+        #setupScreen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: #f2f2f7; z-index: 9999;
+            display: flex; flex-direction: column; justify-content: center; align-items: center;
+            padding: 30px; color: #000; transition: opacity 0.5s ease;
+        }
+        .setup-title { font-size: 32px; font-weight: 700; margin-bottom: 10px; }
+        .setup-input {
+            width: 100%; max-width: 300px; padding: 15px;
+            border-radius: 12px; border: 1px solid #ccc; background: #fff;
+            font-size: 16px; margin-bottom: 20px; text-align: center;
+        }
+        .setup-btn {
+            background-color: #007AFF; color: white; padding: 15px 50px;
+            border-radius: 25px; border: none; font-size: 16px; font-weight: 600;
+        }
+
+        /* ========================================
+        3. SYSTEM UI
+        ========================================
+        */
+        #wallpaperLayer {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--bg-gradient); z-index: -10;
+        }
+
+        #statusBar {
+            position: fixed; top: 0; left: 0; width: 100%; height: 48px;
+            display: flex; justify-content: space-between; align-items: center;
+            padding: 0 26px; font-size: 15px; font-weight: 600;
+            color: var(--text-color); z-index: 2000;
+            transition: color 0.3s;
+        }
+        #statusBar.light-text { color: #fff; }
+
+        /* ========================================
+        4. ICONS (DIPERBAIKI)
+        ========================================
+        */
+        .app-icon-shape {
+            width: 64px; height: 64px;
+            border-radius: var(--app-radius);
+            box-shadow: 0 6px 15px rgba(0,0,0,0.12);
+            position: relative; overflow: hidden;
+            transform-origin: center center;
+            transition: transform 0.1s ease-in-out;
+            background-color: white;
+        }
+        .app-icon-shape:active { transform: scale(0.90); }
+
+        /* --- IKON JAMKU (FIXED DESIGN) --- */
+        .icon-jam {
+            background: #FFD60A; /* Kuning Cerah */
+            display: flex; justify-content: center; align-items: center;
+        }
+        .clock-face {
+            width: 56px; height: 56px;
+            background: #fff;
+            border-radius: 50%;
+            position: relative;
+            box-shadow: inset 0 0 2px rgba(0,0,0,0.1);
+        }
+        /* Penanda Jam (Garis Kecil) */
+        .clock-mark { position: absolute; background: #000; border-radius: 1px; }
+        .mark-12 { width: 2px; height: 5px; top: 2px; left: 50%; transform: translateX(-50%); }
+        .mark-6 { width: 2px; height: 5px; bottom: 2px; left: 50%; transform: translateX(-50%); }
+        .mark-3 { width: 5px; height: 2px; top: 50%; right: 2px; transform: translateY(-50%); }
+        .mark-9 { width: 5px; height: 2px; top: 50%; left: 2px; transform: translateY(-50%); }
+        
+        /* Jarum Jam (Lebih Pendek & Tebal) */
+        .hand-hour {
+            position: absolute; top: 50%; left: 50%;
+            width: 3px; height: 16px; /* Panjang pas */
+            background: #000;
+            border-radius: 2px;
+            transform-origin: bottom center; /* Putar dari bawah */
+            transform: translate(-50%, -100%) rotate(135deg); /* Arah jam 4 lewat */
+        }
+        /* Jarum Menit (Lebih Panjang & Tipis) */
+        .hand-min {
+            position: absolute; top: 50%; left: 50%;
+            width: 2px; height: 22px; /* Hampir mentok atas */
+            background: #000;
+            border-radius: 2px;
+            transform-origin: bottom center;
+            transform: translate(-50%, -100%);
+            animation: rotateMin 60s linear infinite;
+        }
+        /* Titik Tengah (Penting biar realistik) */
+        .center-dot {
+            position: absolute; top: 50%; left: 50%;
+            width: 6px; height: 6px;
+            background: #000;
+            border-radius: 50%;
+            transform: translate(-50%, -50%);
+            z-index: 10;
+        }
+        /* Jarum Detik (Merah Tipis) */
+        .hand-sec {
+            position: absolute; top: 50%; left: 50%;
+            width: 1px; height: 24px;
+            background: red;
+            transform-origin: bottom center;
+            transform: translate(-50%, -80%);
+            animation: rotateSec 10s linear infinite;
+            z-index: 5;
+        }
+
+        @keyframes rotateMin { from {transform: translate(-50%, -100%) rotate(0deg);} to {transform: translate(-50%, -100%) rotate(360deg);} }
+        @keyframes rotateSec { from {transform: translate(-50%, -80%) rotate(0deg);} to {transform: translate(-50%, -80%) rotate(360deg);} }
+
+
+        /* IKON KALENDER */
+        .icon-kalender { background: #fff; display: flex; flex-direction: column; align-items: center; padding-top: 11px; }
+        .cal-header { color: #ff3b30; font-size: 11px; font-weight: 800; text-transform: uppercase; }
+        .cal-number { color: #000; font-size: 36px; font-weight: 300; line-height: 1; margin-top: 2px; }
+
+        /* IKON KALKULATOR */
+        .icon-kalkulator { background: #1C1C1E; display: flex; flex-direction: column; justify-content: center; align-items: center; gap: 4px; }
+        .calc-row-icon { display: flex; gap: 4px; }
+        .calc-dot { width: 12px; height: 12px; border-radius: 50%; }
+        .c-gray { background: #505050; }
+        .c-orange { background: #FF9F0A; }
+
+        /* IKON PENGATURAN */
+        .icon-pengaturan { background: #8E8E93; display: flex; justify-content: center; align-items: center; }
+        .gear-svg { width: 50px; height: 50px; fill: #fff; animation: spinGear 25s linear infinite; }
+        @keyframes spinGear { 100% { transform: rotate(360deg); } }
+
+        /* ========================================
+        5. LOCK SCREEN
+        ========================================
+        */
+        #lockScreen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--bg-gradient); z-index: 500;
+            display: flex; flex-direction: column; justify-content: space-between; align-items: center;
+            padding-top: 80px; padding-bottom: 30px; color: var(--text-color);
+            transition: transform 0.65s cubic-bezier(0.2, 0.8, 0.2, 1);
+        }
+        #lockScreen.unlocked { transform: translateY(-100%); }
+
+        .clock-huge { font-size: 92px; font-weight: 500; letter-spacing: -3px; line-height: 1; color: #1c1c1e; }
+        .date-medium { font-size: 22px; margin-top: 10px; color: #1c1c1e; }
+        .user-greeting { margin-top: 25px; font-size: 16px; background: rgba(255,255,255,0.3); padding: 8px 20px; border-radius: 20px; }
+        
+        .lock-shortcuts { width: 75%; display: flex; justify-content: space-between; margin-bottom: 45px; }
+        .circle-btn { width: 50px; height: 50px; background: rgba(0,0,0,0.2); border-radius: 50%; display: flex; justify-content: center; align-items: center; font-size: 22px; backdrop-filter: blur(10px); color: #fff; }
+        .swipe-text { font-size: 15px; opacity: 0.7; margin-bottom: 10px; font-weight: 600; animation: breathe 3s infinite; }
+        @keyframes breathe { 0%, 100% { opacity: 0.7; } 50% { opacity: 0.3; } }
+
+        /* ========================================
+        6. HOME SCREEN & DOCK
+        ========================================
+        */
+        #homeScreen {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            z-index: 100; display: flex; flex-direction: column; align-items: center; padding-top: 70px;
+        }
+
+        .grid-container {
+            display: grid; grid-template-columns: repeat(4, 1fr); gap: 24px 18px; width: 88%; margin-top: 35px;
+        }
+        .app-wrapper { display: flex; flex-direction: column; align-items: center; cursor: pointer; position: relative; z-index: 1; }
+        .app-label { margin-top: 8px; font-size: 12px; font-weight: 500; color: #000; text-shadow: 0 1px 4px rgba(255,255,255,0.6); }
+
+        .dock-container {
+            position: absolute; bottom: 35px; width: 90%; height: 96px;
+            background: var(--glass-material); backdrop-filter: blur(35px); border-radius: 40px;
+            display: flex; justify-content: space-around; align-items: center; padding: 0 15px;
+            border: 1px solid var(--glass-border); box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+        }
+
+        /* ========================================
+        7. APP WINDOW
+        ========================================
+        */
+        #appWindow {
+            position: fixed; top: 0; left: 0; width: 100%; height: 100%;
+            background-color: #ffffff; z-index: 800;
+            opacity: 0; pointer-events: none; transform-origin: center center;
+            transition: transform 0.55s cubic-bezier(0.19, 1, 0.22, 1), opacity 0.3s ease-out, border-radius 0.55s cubic-bezier(0.19, 1, 0.22, 1);
+            border-radius: var(--app-radius); overflow: hidden;
+            box-shadow: 0 0 50px rgba(0,0,0,0.2);
+        }
+        #appWindow.active { opacity: 1; transform: none !important; border-radius: 0; pointer-events: auto; }
+
+        iframe { width: 100%; height: 100%; border: none; opacity: 0; transition: opacity 0.6s ease; position: relative; z-index: 2; }
+        iframe.loaded { opacity: 1; }
+        
+        /* ========================================
+           8. KALKULATOR FULL SCREEN
+           ========================================
+        */
+        #nativeCalculator {
+            display: none; width: 100%; height: 100%;
+            background-color: black; flex-direction: column;
+            padding-bottom: 50px; padding-top: 40px;
+        }
+        .calc-display {
+            flex: 1; display: flex; align-items: flex-end; justify-content: flex-end;
+            padding: 0 30px 20px 30px; width: 100%;
+            font-size: 90px; font-weight: 200; color: white; line-height: 1;
+        }
+        .calc-keypad {
+            display: grid; grid-template-columns: repeat(4, 1fr); gap: 15px;
+            padding: 20px; width: 100%; max-width: 500px; margin: 0 auto;
+        }
+        .calc-btn {
+            aspect-ratio: 1; border-radius: 50%; border: none;
+            font-size: 34px; font-weight: 500; display: flex; justify-content: center; align-items: center;
+            cursor: pointer; transition: filter 0.2s;
+        }
+        .calc-btn:active { filter: brightness(1.3); }
+        .btn-gray { background-color: #A5A5A5; color: black; }
+        .btn-dark { background-color: #333333; color: white; }
+        .btn-orange { background-color: #FF9F0A; color: white; }
+        .btn-zero { grid-column: span 2; aspect-ratio: auto; border-radius: 40px; justify-content: flex-start; padding-left: 30px; }
+
+        /* ========================================
+           9. HOME INDICATOR
+           ========================================
+        */
+        #homeSwipeArea {
+            position: fixed; bottom: 0; width: 100%; height: 40px; z-index: 2500;
+            display: flex; justify-content: center; align-items: flex-end; padding-bottom: 9px;
+        }
+        .home-bar {
+            width: 135px; height: 5px; background: #000; border-radius: 10px;
+            transition: background-color 0.3s, width 0.3s;
+        }
+        #homeSwipeArea.on-app .home-bar { background: #fff; opacity: 0.6; }
+        #homeSwipeArea.on-light-app .home-bar { background: #000; }
+
+    </style>
+</head>
+<body>
+
+    <div id="setupScreen">
+        <div class="setup-title">FluxOS v6.0</div>
+        <input type="text" id="usernameInput" class="setup-input" placeholder="Nama Anda" autocomplete="off">
+        <button class="setup-btn" onclick="saveUserData()">Masuk Sistem</button>
+    </div>
+
+    <div id="wallpaperLayer"></div>
+    <div id="statusBar">
+        <span>FluxOS</span>
+        <div style="display: flex; gap: 8px;"><span>📶</span><span>🔋</span></div>
+    </div>
+
+    <div id="lockScreen">
+        <div style="margin-top: 60px; text-align: center;">
+            <div class="clock-huge" id="lsClock">09:41</div>
+            <div class="date-medium" id="lsDate">Senin, 1 Januari</div>
+            <div class="user-greeting" id="userGreetingDisplay">Selamat Datang</div>
+        </div>
+        <div style="width: 100%; display: flex; flex-direction: column; align-items: center;">
+            <div class="lock-shortcuts">
+                <div class="circle-btn">🔦</div>
+                <div class="circle-btn">📷</div>
+            </div>
+            <div class="swipe-text">Usap untuk membuka</div>
+        </div>
+    </div>
+
+    <div id="homeScreen">
+        <div class="grid-container">
+            <div class="app-wrapper" onclick="openApp('iframe', 'https://byflux20-prog.github.io/Jamdigital/', this)">
+                <div class="app-icon-shape icon-jam">
+                    <div class="clock-face">
+                        <div class="clock-mark mark-12"></div><div class="clock-mark mark-6"></div>
+                        <div class="clock-mark mark-3"></div><div class="clock-mark mark-9"></div>
+                        <div class="hand-hour"></div><div class="hand-min"></div><div class="hand-sec"></div>
+                        <div class="center-dot"></div>
+                    </div>
+                </div>
+                <div class="app-label">JamKu</div>
+            </div>
+            <div class="app-wrapper" onclick="openApp('iframe', 'https://www.tanggalan.com/', this)">
+                <div class="app-icon-shape icon-kalender"><div class="cal-header" id="calIconMonth">JAN</div><div class="cal-number" id="calIconDate">1</div></div>
+                <div class="app-label">Kalender</div>
+            </div>
+            <div class="app-wrapper" onclick="openApp('native-calc', '', this)">
+                <div class="app-icon-shape icon-kalkulator">
+                    <div class="calc-row-icon"><div class="calc-dot c-gray"></div><div class="calc-dot c-gray"></div></div>
+                    <div class="calc-row-icon"><div class="calc-dot c-gray"></div><div class="calc-dot c-orange"></div></div>
+                </div>
+                <div class="app-label">Kalkulator</div>
+            </div>
+            <div class="app-wrapper" onclick="openApp('iframe', 'https://byflux20-prog.github.io/Setting/', this)">
+                <div class="app-icon-shape icon-pengaturan"><svg class="gear-svg" viewBox="0 0 24 24"><path d="M19.14,12.94c0.04-0.3,0.06-0.61,0.06-0.94c0-0.32-0.02-0.64-0.07-0.94l2.03-1.58c0.18-0.14,0.23-0.41,0.12-0.61 l-1.92-3.32c-0.12-0.22-0.37-0.29-0.59-0.22l-2.39,0.96c-0.5-0.38-1.03-0.7-1.62-0.94L14.4,2.81c-0.04-0.24-0.24-0.41-0.48-0.41 h-3.84c-0.24,0-0.43,0.17-0.47,0.41L9.25,5.35C8.66,5.59,8.12,5.92,7.63,6.29L5.24,5.33c-0.22-0.08-0.47,0-0.59,0.22L2.74,8.87 C2.62,9.08,2.66,9.34,2.86,9.48l2.03,1.58C4.84,11.36,4.8,11.69,4.8,12s0.02,0.64,0.07,0.94l-2.03,1.58 c-0.18-0.14-0.23,0.41-0.12,0.61l1.92,3.32c0.12,0.22,0.37,0.29,0.59,0.22l2.39-0.96c0.5,0.38,1.03,0.7,1.62,0.94l0.36,2.54 c0.05,0.24,0.24,0.41,0.48,0.41h3.84c0.24,0,0.44-0.17,0.47-0.41l0.36-2.54c0.59-0.24,1.13-0.56,1.62-0.94l2.39,0.96 c0.22,0.08,0.47,0,0.59-0.22l1.92-3.32c0.12-0.22,0.07-0.47-0.12-0.61L19.14,12.94z M12,15.6c-1.98,0-3.6-1.62-3.6-3.6 s1.62-3.6,3.6-3.6s3.6,1.62,3.6,3.6S13.98,15.6,12,15.6z"/></svg></div>
+                <div class="app-label">Pengaturan</div>
+            </div>
+        </div>
+
+        <div class="dock-container">
+            <div class="app-wrapper" onclick="openApp('iframe', 'https://byflux20-prog.github.io/Jamdigital/', this)">
+                <div class="app-icon-shape icon-jam"><div class="clock-face"><div class="clock-mark mark-12"></div><div class="clock-mark mark-6"></div><div class="clock-mark mark-3"></div><div class="clock-mark mark-9"></div><div class="hand-hour"></div><div class="hand-min"></div><div class="center-dot"></div></div></div>
+            </div>
+            <div class="app-wrapper" onclick="openApp('iframe', 'https://www.tanggalan.com/', this)">
+                <div class="app-icon-shape icon-kalender"><div class="cal-header">FEB</div><div class="cal-number">17</div></div>
+            </div>
+             <div class="app-wrapper" onclick="openApp('iframe', 'https://byflux20-prog.github.io/Setting/', this)">
+                <div class="app-icon-shape icon-pengaturan"><svg class="gear-svg" viewBox="0 0 24 24"><path d="M19.14,12.94c0.04-0.3,0.06-0.61,0.06-0.94c0-0.32-0.02-0.64-0.07-0.94l2.03-1.58c0.18-0.14,0.23-0.41,0.12-0.61 l-1.92-3.32c-0.12-0.22-0.37-0.29-0.59-0.22l-2.39,0.96c-0.5-0.38-1.03-0.7-1.62-0.94L14.4,2.81c-0.04-0.24-0.24-0.41-0.48-0.41 h-3.84c-0.24,0-0.43,0.17-0.47,0.41L9.25,5.35C8.66,5.59,8.12,5.92,7.63,6.29L5.24,5.33c-0.22-0.08-0.47,0-0.59,0.22L2.74,8.87 C2.62,9.08,2.66,9.34,2.86,9.48l2.03,1.58C4.84,11.36,4.8,11.69,4.8,12s0.02,0.64,0.07,0.94l-2.03,1.58 c-0.18-0.14-0.23,0.41-0.12,0.61l1.92,3.32c0.12,0.22,0.37,0.29,0.59,0.22l2.39-0.96c0.5,0.38,1.03,0.7,1.62,0.94l0.36,2.54 c0.05,0.24,0.24,0.41,0.48,0.41h3.84c0.24,0,0.44-0.17,0.47-0.41l0.36-2.54c0.59-0.24,1.13-0.56,1.62-0.94l2.39,0.96 c0.22,0.08,0.47,0,0.59-0.22l1.92-3.32c0.12-0.22,0.07-0.47-0.12-0.61L19.14,12.94z M12,15.6c-1.98,0-3.6-1.62-3.6-3.6 s1.62-3.6,3.6-3.6s3.6,1.62,3.6,3.6S13.98,15.6,12,15.6z"/></svg></div>
+            </div>
+        </div>
+    </div>
+
+    <div id="appWindow">
+        <iframe id="appFrame" allow="autoplay; encrypted-media"></iframe>
+        
+        <div id="nativeCalculator">
+            <div class="calc-display" id="calcDisplay">0</div>
+            <div class="calc-keypad">
+                <button class="calc-btn btn-gray" onclick="clearCalc()">AC</button>
+                <button class="calc-btn btn-gray" onclick="appendCalc('+/-')">+/-</button>
+                <button class="calc-btn btn-gray" onclick="appendCalc('%')">%</button>
+                <button class="calc-btn btn-orange" onclick="appendCalc('/')">÷</button>
+                <button class="calc-btn btn-dark" onclick="appendCalc('7')">7</button>
+                <button class="calc-btn btn-dark" onclick="appendCalc('8')">8</button>
+                <button class="calc-btn btn-dark" onclick="appendCalc('9')">9</button>
+                <button class="calc-btn btn-orange" onclick="appendCalc('*')">×</button>
+                <button class="calc-btn btn-dark" onclick="appendCalc('4')">4</button>
+                <button class="calc-btn btn-dark" onclick="appendCalc('5')">5</button>
+                <button class="calc-btn btn-dark" onclick="appendCalc('6')">6</button>
+                <button class="calc-btn btn-orange" onclick="appendCalc('-')">-</button>
+                <button class="calc-btn btn-dark" onclick="appendCalc('1')">1</button>
+                <button class="calc-btn btn-dark" onclick="appendCalc('2')">2</button>
+                <button class="calc-btn btn-dark" onclick="appendCalc('3')">3</button>
+                <button class="calc-btn btn-orange" onclick="appendCalc('+')">+</button>
+                <button class="calc-btn btn-dark btn-zero" onclick="appendCalc('0')">0</button>
+                <button class="calc-btn btn-dark" onclick="appendCalc('.')">,</button>
+                <button class="calc-btn btn-orange" onclick="calculate()">=</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="homeSwipeArea"><div class="home-bar"></div></div>
+
+    <script>
+        // 1. DATA USER (FIXED: Menggunakan Key Baru 'fluxUser_Final')
+        // Ini akan memaksa setup screen muncul karena key ini belum ada di browser kamu
+        function checkUser() {
+            if(localStorage.getItem('fluxUser_Final')) {
+                document.getElementById('setupScreen').style.display='none';
+                document.getElementById('userGreetingDisplay').innerText = "Hai, " + localStorage.getItem('fluxUser_Final');
+            }
+        }
+        function saveUserData() {
+            if(document.getElementById('usernameInput').value) {
+                localStorage.setItem('fluxUser_Final', document.getElementById('usernameInput').value);
+                checkUser();
+            }
+        }
+        checkUser();
+
+        // 2. JAM SYSTEM
+        setInterval(() => {
+            const now = new Date();
+            const h = String(now.getHours()).padStart(2,'0');
+            const m = String(now.getMinutes()).padStart(2,'0');
+            document.getElementById('lsClock').innerText = h+':'+m;
+            const days = ['Minggu','Senin','Selasa','Rabu','Kamis','Jumat','Sabtu'];
+            const months = ['Jan','Feb','Mar','Apr','Mei','Jun','Jul','Agu','Sep','Okt','Nov','Des'];
+            document.getElementById('lsDate').innerText = days[now.getDay()] + ', ' + now.getDate() + ' ' + months[now.getMonth()];
+            document.getElementById('calIconMonth').innerText = months[now.getMonth()];
+            document.getElementById('calIconDate').innerText = now.getDate();
+        }, 1000);
+
+        // 3. LOCK SCREEN
+        const lock = document.getElementById('lockScreen');
+        let lY = 0;
+        lock.addEventListener('touchstart', e => lY = e.touches[0].clientY);
+        lock.addEventListener('touchmove', e => {
+            if(lY - e.touches[0].clientY > 100) lock.classList.add('unlocked');
+        });
+
+        // 4. APP SYSTEM
+        const win = document.getElementById('appWindow');
+        const frame = document.getElementById('appFrame');
+        const calc = document.getElementById('nativeCalculator');
+        const bar = document.getElementById('homeSwipeArea');
+        const status = document.getElementById('statusBar');
+        let lastRect = null, isOpen = false;
+
+        function openApp(type, url, el) {
+            if(isOpen) return; isOpen = true;
+            
+            const rect = el.querySelector('.app-icon-shape').getBoundingClientRect();
+            lastRect = rect;
+            
+            const sx = rect.width/window.innerWidth;
+            const sy = rect.height/window.innerHeight;
+            const tx = (rect.left+rect.width/2) - (window.innerWidth/2);
+            const ty = (rect.top+rect.height/2) - (window.innerHeight/2);
+            
+            win.style.transition = 'none';
+            win.style.transform = `translate(${tx}px, ${ty}px) scale(${sx}, ${sy})`;
+            win.style.opacity = '1'; win.style.borderRadius = '16px';
+            
+            if(type === 'iframe') {
+                calc.style.display = 'none';
+                frame.style.display = 'block';
+                frame.src = url;
+                frame.classList.remove('loaded');
+                frame.onload = () => frame.classList.add('loaded');
+                bar.className = 'on-light-app';
+                status.className = '';
+            } else {
+                frame.style.display = 'none';
+                calc.style.display = 'flex';
+                bar.className = 'on-app';
+                status.className = 'light-text';
+            }
+            
+            win.offsetHeight; // Reflow
+            win.style.transition = 'transform 0.5s cubic-bezier(0.2,0.8,0.2,1), border-radius 0.5s';
+            win.classList.add('active');
+        }
+
+        // 5. SWIPE CLOSE
+        let sY = 0;
+        bar.addEventListener('touchstart', e => sY = e.touches[0].clientY);
+        bar.addEventListener('touchmove', e => {
+            if(!isOpen) return;
+            if(sY - e.touches[0].clientY > 40) closeApp();
+        });
+
+        function closeApp() {
+            isOpen = false; win.classList.remove('active');
+            bar.className = ''; status.className = '';
+            
+            const rect = lastRect;
+            const sx = rect.width/window.innerWidth;
+            const sy = rect.height/window.innerHeight;
+            const tx = (rect.left+rect.width/2) - (window.innerWidth/2);
+            const ty = (rect.top+rect.height/2) - (window.innerHeight/2);
+            
+            win.style.transform = `translate(${tx}px, ${ty}px) scale(${sx}, ${sy})`;
+            win.style.borderRadius = '16px';
+            
+            setTimeout(() => {
+                win.style.opacity = '0';
+                frame.src = '';
+            }, 300);
+            setTimeout(() => { win.style.transition = 'none'; win.style.transform = ''; }, 500);
+        }
+
+        // 6. CALCULATOR LOGIC
+        let calcVal = '0';
+        function appendCalc(v) {
+            if(calcVal === '0' && !isNaN(v)) calcVal = v;
+            else calcVal += v;
+            updateDisp();
+        }
+        function clearCalc() { calcVal = '0'; updateDisp(); }
+        function calculate() {
+            try { calcVal = String(eval(calcVal)); } catch { calcVal = 'Error'; }
+            updateDisp();
+        }
+        function updateDisp() { document.getElementById('calcDisplay').innerText = calcVal; }
+
+    </script>
+</body>
+</html>
+
